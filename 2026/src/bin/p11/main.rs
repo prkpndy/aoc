@@ -1,4 +1,4 @@
-use std::{env, fs};
+use std::{collections::HashSet, env, fs};
 
 enum Condition {
     None,
@@ -9,6 +9,78 @@ enum Condition {
 enum Instruction {
     Add(i64, Condition),
     Sub(i64, Condition),
+}
+
+impl Instruction {
+    /*
+     * Conditional functions (otherwise f(x) = x)
+     * The inverse below is the set of preimages for output y.
+     * A term {value | condition} is included only when the condition holds.
+     * The union may be empty or contain multiple values; duplicates count once.
+     *
+     * 1. f(x) = x + a if x < b, otherwise x.
+     * f^(-1)(y) = {y - a | y < b + a} union {y | y >= b}
+     *
+     * 2. f(x) = x + a if x > b, otherwise x.
+     * f^(-1)(y) = {y - a | y > b + a} union {y | y <= b}
+     *
+     * 3. f(x) = a - x if x < b, otherwise x.
+     * f^(-1)(y) = {a - y | y > a - b} union {y | y >= b}
+     *
+     * 4. f(x) = a - x if x > b, otherwise x.
+     * f^(-1)(y) = {a - y | y < a - b} union {y | y <= b}
+     *
+     */
+    fn inverse(&self, acc: i64) -> Vec<i64> {
+        match self {
+            Instruction::Add(x, cond) => match cond {
+                Condition::None => vec![acc - x],
+                Condition::Lt(y) => {
+                    let mut invs: Vec<i64> = Vec::new();
+                    if acc < x + y {
+                        invs.push(acc - x);
+                    }
+                    if acc >= *y {
+                        invs.push(acc);
+                    }
+                    invs
+                }
+                Condition::Gt(y) => {
+                    let mut invs: Vec<i64> = Vec::new();
+                    if acc > x + y {
+                        invs.push(acc - x);
+                    }
+                    if acc <= *y {
+                        invs.push(acc);
+                    }
+                    invs
+                }
+            },
+            Instruction::Sub(x, cond) => match cond {
+                Condition::None => vec![x - acc],
+                Condition::Lt(y) => {
+                    let mut invs: Vec<i64> = Vec::new();
+                    if acc > x - y {
+                        invs.push(x - acc);
+                    }
+                    if acc >= *y {
+                        invs.push(acc);
+                    }
+                    invs
+                }
+                Condition::Gt(y) => {
+                    let mut invs: Vec<i64> = Vec::new();
+                    if acc < x - y {
+                        invs.push(x - acc);
+                    }
+                    if acc <= *y {
+                        invs.push(acc);
+                    }
+                    invs
+                }
+            },
+        }
+    }
 }
 
 fn parse_input(input: &str) -> Vec<Instruction> {
@@ -78,8 +150,25 @@ fn part1(input: &str) -> i64 {
     acc
 }
 
-fn part2(input: &str) -> i64 {
-    input.lines().count() as i64 // TODO
+fn get_starts(starts: &mut HashSet<i64>, instructions: &Vec<Instruction>, i: usize, acc: i64) {
+    let invs = instructions[i].inverse(acc);
+    for inv in invs {
+        if i == 0 {
+            starts.insert(inv);
+        } else {
+            get_starts(starts, instructions, i - 1, inv);
+        }
+    }
+}
+
+fn part2(input: &str) -> usize {
+    let instructions = parse_input(input);
+
+    let acc = 2026;
+    let mut starts: HashSet<i64> = HashSet::new();
+    get_starts(&mut starts, &instructions, instructions.len() - 1, acc);
+
+    starts.len()
 }
 
 fn main() {
